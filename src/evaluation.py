@@ -191,6 +191,25 @@ def run_magnitude_only(frame: pd.DataFrame, rf_params: dict) -> dict | None:
     return row
 
 
+def run_magnitude_only_transfer(frame: pd.DataFrame, rf_params: dict) -> dict | None:
+    """Train only on magnitude features, then transfer from phone to watch."""
+    phone = frame[frame["scope"] == "phone"].reset_index(drop=True)
+    watch = frame[frame["scope"] == "watch"].reset_index(drop=True)
+    cols = [c for c in feature_columns(frame) if "_mag_" in c or c.endswith("_sma")]
+    if len(watch) < 50 or len(cols) < 5:
+        return None
+    rf = _rf_from_params(rf_params)
+    pipe = make_pipeline(rf)
+    pipe.fit(phone[cols], phone["label_int"].to_numpy())
+    pred = pipe.predict(watch[cols])
+    proba = pipe.predict_proba(watch[cols])[:, 1]
+    return _scenario(
+        "magnitude_only_phone_to_watch",
+        evaluate_predictions(watch["label_int"].to_numpy(), pred, proba),
+        "Phone-to-watch transfer using only orientation-invariant magnitude/SMA features.",
+    )
+
+
 def _rotation_matrix(rng: np.random.Generator) -> np.ndarray:
     # Uniform random rotation from a normalized quaternion.
     q = rng.normal(size=4)
@@ -279,7 +298,7 @@ def run_rotation_stress(model, test: pd.DataFrame, sample_limit: int = 1200) -> 
     # Baseline on exactly the same sample, before rotation.
     base_pred, base_proba = predict_frame(model, merged)
     rot_pred, rot_proba = predict_frame(model, rotated)
-    return [
+    rows = [
         _scenario(
             "orientation_original_sample",
             evaluate_predictions(merged["label_int"].to_numpy(), base_pred, base_proba),
@@ -291,6 +310,31 @@ def run_rotation_stress(model, test: pd.DataFrame, sample_limit: int = 1200) -> 
             "Random 3D rotation of accelerometer windows; gyro features unchanged.",
         ),
     ]
+
+    mag_path = config.MODEL_DIR / "magnitude_only.joblib"
+    if mag_path.exists():
+        mag_model = joblib.load(mag_path)
+        mag_cols = [c for c in feature_columns(merged) if "_mag_" in c or c.endswith("_sma")]
+        if mag_cols:
+            mag_base_pred = mag_model.predict(merged[mag_cols])
+            mag_base_proba = mag_model.predict_proba(merged[mag_cols])[:, 1]
+            mag_rot_pred = mag_model.predict(rotated[mag_cols])
+            mag_rot_proba = mag_model.predict_proba(rotated[mag_cols])[:, 1]
+            rows.extend(
+                [
+                    _scenario(
+                        "orientation_original_magnitude_only",
+                        evaluate_predictions(merged["label_int"].to_numpy(), mag_base_pred, mag_base_proba),
+                        "Magnitude-only model on the same sampled windows before rotation.",
+                    ),
+                    _scenario(
+                        "orientation_rotated_magnitude_only",
+                        evaluate_predictions(rotated["label_int"].to_numpy(), mag_rot_pred, mag_rot_proba),
+                        "Magnitude-only model after rotating accelerometer windows.",
+                    ),
+                ]
+            )
+    return rows
 
 
 def run_robustness_matrix(save: bool = True) -> pd.DataFrame:
@@ -328,6 +372,10 @@ def run_robustness_matrix(save: bool = True) -> pd.DataFrame:
     mag = run_magnitude_only(frame, rf_params)
     if mag:
         rows.append(mag)
+    print("[robustness] magnitude-only phone -> watch", flush=True)
+    mag_transfer = run_magnitude_only_transfer(frame, rf_params)
+    if mag_transfer:
+        rows.append(mag_transfer)
 
     print("[robustness] orientation stress", flush=True)
     rows.extend(run_rotation_stress(model, test))
