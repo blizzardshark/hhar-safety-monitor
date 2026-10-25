@@ -13,7 +13,7 @@ import seaborn as sns
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import config
-from src.data_loader import _sql_quote, connect, find_csv
+from src.data_loader import _sql_quote, connect, dataset_summary, find_csv
 
 
 def _read(sql: str) -> pd.DataFrame:
@@ -51,6 +51,7 @@ def main() -> None:
         class_parts.append(df)
     class_counts = pd.concat(class_parts, ignore_index=True)
     class_counts.to_csv(config.TABLE_DIR / "class_counts.csv", index=False)
+    dataset_summary().to_csv(config.TABLE_DIR / "dataset_summary.csv", index=False)
 
     raw_path = find_csv("Phones_accelerometer.csv")
     raw_summary = _read(
@@ -77,12 +78,14 @@ def main() -> None:
 
     fig, ax = plt.subplots(figsize=(10, 4.5))
     order = ["sitting", "standing", "walking", "stairsup", "stairsdown", "biking"]
-    phone = class_counts[class_counts["scope"] == "phone"].groupby("activity", as_index=False)["rows"].sum()
+    phone = class_counts[
+        (class_counts["scope"] == "phone") & (class_counts["sensor_key"] == "phone_accel")
+    ].groupby("activity", as_index=False)["rows"].sum()
     phone["activity"] = pd.Categorical(phone["activity"], categories=order, ordered=True)
     phone = phone.sort_values("activity")
     colors = ["#4C72B0" if a in ("sitting", "standing") else "#DD8452" for a in phone["activity"].astype(str)]
     ax.bar(phone["activity"].astype(str), phone["rows"], color=colors)
-    ax.set_ylabel("phone windows" if "windows" in class_counts.columns else "raw rows")
+    ax.set_ylabel("cleaned raw samples")
     ax.set_title("Activity coverage in the cleaned phone data")
     ax.tick_params(axis="x", rotation=20)
     for i, value in enumerate(phone["rows"]):

@@ -260,7 +260,10 @@ def run_rotation_stress(model, test: pd.DataFrame, sample_limit: int = 1200) -> 
         xyz = xyz @ _rotation_matrix(rng).T
         median_dt = row.get("median_dt_acc", 0.01)
         median_dt = float(median_dt) if pd.notna(median_dt) and float(median_dt) > 0 else 0.01
-        timestamps = np.arange(n, dtype=np.int64) * int(round(1e9 * median_dt))
+        if "creation_time" in data.files:
+            timestamps = data["creation_time"][idx, :n].astype(np.int64)
+        else:
+            timestamps = np.arange(n, dtype=np.int64) * int(round(1e9 * median_dt))
         feats = features_from_raw_arrays(
             xyz[:, 0], xyz[:, 1], xyz[:, 2], prefix="acc", timestamps=timestamps
         )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import joblib
@@ -141,7 +142,8 @@ def run_shap(
         "top_10": importance.head(10).to_dict(orient="records"),
         "mean_abs_shap": float(importance["mean_abs_shap"].mean()),
     }
-    pd.Series(summary).to_json(config.TABLE_DIR / "shap_summary.json", indent=2)
+    with open(config.TABLE_DIR / "shap_summary.json", "w") as fh:
+        json.dump(summary, fh, indent=2)
     return summary
 
 

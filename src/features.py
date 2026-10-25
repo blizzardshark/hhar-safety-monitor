@@ -281,7 +281,10 @@ def merge_sensor_pair(
         "n_samples_gyro", "duration_gyro", "median_dt_gyro",
         "max_gap_gyro", "missing_ratio_gyro",
     ]
+    # A recording can restart on the same absolute tick; keep one row per key.
+    accel = accel.drop_duplicates(subset=keys, keep="first")
     right = gyro[keys + gyro_cols + [c for c in quality_cols if c in gyro.columns]]
+    right = right.drop_duplicates(subset=keys, keep="first")
     merged = accel.merge(right, on=keys, how="inner", validate="one_to_one")
     return merged
 
@@ -363,11 +366,12 @@ def save_raw_accel_windows(
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     x_store, y_store, z_store = [], [], []
+    t_store = []
     meta: dict[str, list] = defaultdict(list)
 
     for user in users:
         raw = read_user_sensor_data("phone_accel", user)
-        user_x, user_y, user_z = [], [], []
+        user_x, user_y, user_z, user_t = [], [], [], []
         user_meta: dict[str, list] = defaultdict(list)
         count = 0
         for key, session_number, session in iter_group_sessions(raw):
@@ -376,6 +380,7 @@ def save_raw_accel_windows(
                 vals = window[["x", "y", "z"]].to_numpy(dtype=np.float32)
                 if len(vals) < config.MIN_SAMPLES_PER_WINDOW:
                     continue
+                stamps = window["creation_time"].to_numpy(dtype=np.int64)
                 item = {
                     "user": user_id,
                     "model": model,
@@ -388,6 +393,7 @@ def save_raw_accel_windows(
                     user_x.append(vals[:, 0])
                     user_y.append(vals[:, 1])
                     user_z.append(vals[:, 2])
+                    user_t.append(stamps)
                     for k, v in item.items():
                         user_meta[k].append(v)
                 else:
@@ -396,12 +402,14 @@ def save_raw_accel_windows(
                         user_x[j] = vals[:, 0]
                         user_y[j] = vals[:, 1]
                         user_z[j] = vals[:, 2]
+                        user_t[j] = stamps
                         for k, v in item.items():
                             user_meta[k][j] = v
                 count += 1
         x_store.extend(user_x)
         y_store.extend(user_y)
         z_store.extend(user_z)
+        t_store.extend(user_t)
         for k, values in user_meta.items():
             meta[k].extend(values)
         del raw
@@ -414,18 +422,21 @@ def save_raw_accel_windows(
     x_pad = np.full((n, max_len), np.nan, dtype=np.float32)
     y_pad = np.full((n, max_len), np.nan, dtype=np.float32)
     z_pad = np.full((n, max_len), np.nan, dtype=np.float32)
+    t_pad = np.zeros((n, max_len), dtype=np.int64)
     lengths = np.zeros(n, dtype=np.int32)
-    for i, (x, y, z) in enumerate(zip(x_store, y_store, z_store)):
+    for i, (x, y, z, t) in enumerate(zip(x_store, y_store, z_store, t_store)):
         lengths[i] = len(x)
         x_pad[i, : len(x)] = x
         y_pad[i, : len(y)] = y
         z_pad[i, : len(z)] = z
+        t_pad[i, : len(t)] = t
 
     np.savez_compressed(
         output_path,
         x=x_pad,
         y=y_pad,
         z=z_pad,
+        creation_time=t_pad,
         lengths=lengths,
         user=np.array(meta["user"]),
         model=np.array(meta["model"]),
