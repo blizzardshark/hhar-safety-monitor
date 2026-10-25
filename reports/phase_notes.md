@@ -148,3 +148,29 @@ Walking and both stair directions have zero errors in the held-out test set. Bik
 
 **SHAP agrees with the failure analysis.**
 The top features mix magnitude and axis-specific statistics (`acc_mag_iqr`, `acc_x_rollstd_mean`, `acc_mag_rollstd_mean`, `acc_z_iqr`). The model has learned both useful motion intensity and device-frame-dependent structure. That combination produces excellent in-domain scores and fragile cross-device transfer.
+
+---
+
+## Phase 5 — Portfolio and release readiness
+
+This phase does not change the data, model, or results. It makes the completed work easier to review and explain.
+
+### Approach
+
+1. Document the pipeline and evaluation boundaries in `docs/architecture.md`.
+2. Add a five-minute walkthrough and question bank in `docs/interview_guide.md`.
+3. Add a “Start here” navigation table to the README.
+4. Add Ruff linting and focused tests for metrics, rotation geometry, and all target mappings.
+5. Add repository topics and verify the description.
+6. Re-run tests, CI, and artifact checks.
+
+### Decisions
+
+**Do not add a new model just to extend the project.**
+The robustness finding is already the strongest portfolio result. A deep-learning extension would add compute, dependencies, and scope without answering the placement question more directly.
+
+**Keep the repository private until there is an explicit decision to publish.**
+The project contains portfolio-ready material, but visibility is a separate choice.
+
+**Document what the results do not prove.**
+The 0.997 in-domain score is not a deployment claim. The model card, README, and interview guide all state the clinical and dataset limitations explicitly.

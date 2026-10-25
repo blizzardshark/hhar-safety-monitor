@@ -8,6 +8,17 @@ Most HAR tutorials report very high accuracy after a random train/test split. Th
 
 > **Status:** Complete — reproducible pipeline, robustness matrix, uncertainty analysis, and SHAP explanations.
 
+## Start here
+
+| If you want to… | Go to |
+|---|---|
+| See the headline result | [Results](#results) |
+| Understand the pipeline | [`docs/architecture.md`](docs/architecture.md) |
+| Prepare to discuss the project | [`docs/interview_guide.md`](docs/interview_guide.md) |
+| Check the schema | [`docs/data_dictionary.md`](docs/data_dictionary.md) |
+| Reproduce the analysis | [Reproduce](#reproduce) |
+| See the intended use and limits | [`reports/model_card.md`](reports/model_card.md) |
+
 ---
 
 ## Why this project exists
@@ -109,7 +120,7 @@ The figures and local explanations are in `reports/figures/`; the full ranking i
 | Raw size | ~44 million rows, ~822 MB compressed |
 | License | CC BY 4.0 |
 
-The `null` activity is excluded from supervised learning. The six activities are mapped to two safety states:
+The `null` activity is excluded from supervised learning. The full column-level schema is in [`docs/data_dictionary.md`](docs/data_dictionary.md). The six activities are mapped to two safety states:
 
 | State | Activities |
 |---|---|
@@ -174,7 +185,9 @@ ASM_project/
 │   ├── raw/                    # HHAR downloads (Git-ignored)
 │   └── processed/              # clean Parquet + features (Git-ignored)
 ├── docs/
-│   └── data_dictionary.md      # raw, cleaned, and feature schema
+│   ├── architecture.md         # pipeline diagram and design boundaries
+│   ├── data_dictionary.md      # raw, cleaned, and feature schema
+│   └── interview_guide.md      # five-minute walkthrough and likely questions
 ├── models/                     # trained model binaries (Git-ignored)
 ├── notebooks/
 │   ├── 01_eda.ipynb
@@ -224,9 +237,12 @@ python scripts/evaluate_robustness.py
 python scripts/compute_confidence_intervals.py
 python scripts/explain_model.py
 python scripts/make_notebooks.py
+
+python -m ruff check src scripts tests
+python -m pytest -q
 ```
 
-The download step fetches ~784 MB. Feature extraction is the slowest step because HHAR contains ~44 million rows. To execute the generated notebooks:
+The download step fetches ~822 MB. Feature extraction is the slowest step because HHAR contains ~44 million rows. To execute the generated notebooks:
 
 ```bash
 python -m ipykernel install --user --name hhar-monitor --display-name "Python (HHAR Monitor)"
