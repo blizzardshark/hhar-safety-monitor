@@ -1,5 +1,7 @@
 # Placement-Agnostic Safety Monitor
 
+**Author:** Mayank Acharya
+
 Human activity recognition (HAR) with the [UCI HHAR dataset](https://doi.org/10.24432/C5689X). The goal is to classify **active vs. sedentary** states robustly when the user, device, sensor orientation, or available sensors change.
 
 Most HAR tutorials report very high accuracy after a random train/test split. That split leaks information: windows from the same person and recording appear in both sets. This project treats **generalisation as the main result**, not an afterthought.

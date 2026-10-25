@@ -3,8 +3,9 @@ message: "If you use this project, please cite the HHAR dataset and this reposit
 title: "Placement-Agnostic Safety Monitor"
 abstract: "Human activity recognition with the UCI HHAR dataset, focusing on active vs. sedentary classification under user, device, orientation, and sensor-availability shifts."
 authors:
-  - family-names: "Pandey"
+  - family-names: "Acharya"
     given-names: "Mayank"
+    email: "mayankacharya0207@gmail.com"
 date-released: "2026-10-25"
 license: MIT
 references:
