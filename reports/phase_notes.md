@@ -1,0 +1,127 @@
+# Phase Notes — Approach and Decisions
+
+These notes are written so the project can be explained in an interview without relying on memory. Each phase records **what** was done and **why** that option was chosen over the obvious alternatives.
+
+---
+
+## Phase 1 — Data foundation and EDA
+
+### Approach
+
+Use DuckDB to inspect and normalise the raw HHAR CSVs, then create a small set of plots that answer practical modelling questions:
+
+- Which activities and users are represented?
+- Are some devices or users under-represented?
+- How regular is sampling?
+- How much data is missing or labelled `null`?
+- Do signal magnitudes differ across activities and scopes?
+
+### Decisions
+
+**DuckDB instead of loading the CSVs into pandas.**
+HHAR contains ~44 million rows and the machine has ~5 GB RAM. A single pandas DataFrame would be fragile or impossible. DuckDB scans CSV/Parquet out-of-core and keeps the workflow reproducible.
+
+**Raw data is immutable.**
+The original files stay in `data/raw/` and are Git-ignored. Every derived file is regenerable.
+
+**Exclude the `null` class.**
+It is not one of the six target activities. Keeping it would teach the model an undefined “unknown” class and muddy the binary safety target.
+
+**Collapse six activities to two states.**
+The product question is “is the person active or sedentary?”, not “which exact stair direction?” The six-class labels are retained in the feature table for subgroup analysis.
+
+**Placement is defined operationally.**
+HHAR has no pocket/purse label. Claiming literal placement generalisation would be dishonest. The project tests unseen devices, users, phone-to-watch transfer, orientation rotations, and sensor dropout instead.
+
+---
+
+## Phase 2 — Feature engineering and missing data
+
+### Approach
+
+Convert raw samples into one row per 5-second window:
+
+1. Split each user/device/activity recording wherever the sensor pauses.
+2. Anchor overlapping windows on an absolute nanosecond grid.
+3. Extract time-domain, rolling, correlation, and spectral features.
+4. Join accelerometer and gyroscope features on the same window.
+5. Save the result to Parquet.
+
+### Decisions
+
+**Time-based windows instead of row-based windows.**
+Phones and watches sample at different frequencies. A 500-row window is five seconds on one device and ten seconds on another. Time-based windows keep the meaning of “5 seconds” consistent.
+
+**50% overlap.**
+Overlap increases the number of training examples and reduces the chance that an activity transition falls exactly on a boundary. The step is 2.5 seconds.
+
+**Causal rolling means.**
+A centred rolling mean uses future samples. That is acceptable for offline analysis but invalid for a real-time monitor. Causal rolling statistics answer the deployment question.
+
+**Joining sensors by absolute time.**
+Accelerometer and gyroscope streams have different rates. Joining on an absolute window anchor is safer than joining on row numbers.
+
+**No standard scaling for trees.**
+A decision tree asks questions such as `acc_mag_std <= 2.1`. Multiplying a feature by 10 does not change the ordering of values, so it does not change the split. Scaling matters for models that use distances or coefficients, such as k-NN, SVM, PCA, or logistic regression.
+
+**Missingness is both a quality signal and a stress test.**
+Windows with too few samples are dropped. Median imputation and missing indicators handle the rest. We also deliberately mask the gyroscope and random features at inference to measure how much performance depends on them.
+
+**Group-aware splits.**
+Randomly splitting windows puts near-duplicate windows from the same user in train and test. That leaks information. Whole users and whole device families are held out instead.
+
+---
+
+## Phase 3 — Modelling
+
+### Approach
+
+Train three levels of model on the same grouped split:
+
+1. **Dummy majority** — the score to beat.
+2. **Decision Tree** — interpretable, axis-aligned splits.
+3. **Random Forest** — an ensemble that reduces the variance of a single tree.
+
+Tune with `GroupKFold` by user, then evaluate once on held-out users. Report accuracy, balanced accuracy, precision, recall, F1, ROC-AUC, PR-AUC, and per-class recall.
+
+### Decisions
+
+**Decision Tree as the explainable baseline.**
+A single tree is easy to draw and reason about. It also overfits easily, which makes the Random Forest comparison meaningful.
+
+**Random Forest as the main model.**
+It handles non-linear interactions, mixed feature scales, and correlated features without requiring scaling. It is a strong tabular baseline and remains explainable with SHAP.
+
+**Balanced class weights.**
+Sedentary windows can dominate. Without weighting, a model can look accurate while missing active states. Class weights make the minority class more expensive to misclassify.
+
+**Balanced accuracy and per-class recall, not just accuracy.**
+A safety monitor has asymmetric costs. If the positive class is active, missing an active window is a false negative. If the use case is sedentary monitoring, the reverse matters. Reporting both recalls makes the trade-off visible.
+
+**Thresholds are a product decision.**
+The default 0.5 probability cutoff is rarely optimal. A real monitor would choose a threshold from the precision-recall curve based on the cost of false alarms versus missed events.
+
+---
+
+## Phase 4 — Explainability and robustness
+
+### Approach
+
+Use SHAP to explain both global behaviour and individual predictions, then evaluate the model under a matrix of distribution shifts.
+
+### Decisions
+
+**SHAP TreeExplainer rather than raw impurity importance.**
+Impurity importance is biased toward high-cardinality and correlated features. SHAP attributes a prediction to features in a consistent, additive way and supports local explanations.
+
+**Global and local explanations.**
+A global bar chart shows what the model relies on overall. A waterfall for a false negative shows why an active window was missed.
+
+**Robustness matrix instead of a single accuracy number.**
+A model that scores 0.95 on a random split may fail on a new watch. The matrix makes those failure modes visible.
+
+**Orientation stress test.**
+Rotating raw accelerometer windows tests whether the model learned orientation-invariant motion or memorised the device’s coordinate frame. A magnitude-only ablation provides a second view of the same question.
+
+**Model card.**
+The project is framed around elder-care monitoring, so intended use, exclusions, and failure modes must be documented explicitly. The model is not a medical device.

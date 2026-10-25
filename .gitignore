@@ -1,0 +1,38 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data: raw inputs are immutable; processed outputs are regenerable
+data/raw/*
+data/processed/*
+data/tmp/
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Trained model binaries
+models/*
+!models/.gitkeep
+
+# Local secrets and OS files
+.env
+.DS_Store
+Thumbs.db
+*.log
+
+# Large archive / database files
+*.zip
+*.duckdb
+*.wal
+
+# Keep the generated report figures and tables in Git
+!reports/figures/*.png
+!reports/tables/*.csv
