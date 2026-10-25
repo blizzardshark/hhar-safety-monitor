@@ -129,6 +129,38 @@ def run_shap(
             "SHAP local explanation — false negative (active predicted sedentary)",
             "shap_waterfall_false_negative.png",
         )
+    else:
+        # The 700-window explanation sample may not contain one of the rare
+        # false negatives. Pull a real missed window from the full test set so
+        # the portfolio still has a concrete error explanation.
+        full_pred, full_proba = predict_frame(pipe, test)
+        all_false_negatives = np.where(
+            (test["label_int"].to_numpy() == 1) & (full_pred == 0)
+        )[0]
+        if len(all_false_negatives):
+            fn_index = int(all_false_negatives[np.argmax(full_proba[all_false_negatives])])
+            fn_values = explainer.shap_values(X[[fn_index]], check_additivity=False)
+            fn_values, fn_expected = _select_shap_values(fn_values, explainer.expected_value)
+            fn_base = fn_expected
+            if isinstance(fn_base, (list, np.ndarray)):
+                arr = np.asarray(fn_base).ravel()
+                fn_base = float(arr[1]) if len(arr) > 1 else float(arr[0])
+            exp = shap.Explanation(
+                values=np.asarray(fn_values)[0],
+                base_values=fn_base,
+                data=X[fn_index],
+                feature_names=feature_names,
+            )
+            plt.figure()
+            shap.plots.waterfall(exp, max_display=15, show=False)
+            plt.title("SHAP local explanation — false negative (active predicted sedentary)")
+            plt.tight_layout()
+            plt.savefig(
+                config.FIGURE_DIR / "shap_waterfall_false_negative.png",
+                dpi=180, bbox_inches="tight",
+            )
+            plt.close()
+
     if len(true_positives):
         waterfall(
             int(true_positives[0]),
