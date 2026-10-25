@@ -157,9 +157,9 @@ is the centrepiece.
 ### What did you build yourself?
 
 I built the ingestion, windowing, feature extraction, grouped modelling,
-robustness matrix, confidence intervals, SHAP analysis, notebooks, tests, and
-documentation. The dataset is public; the evaluation design and failure analysis
-are the project contribution.
+robustness matrix, confidence intervals, SHAP analysis, notebooks, tests,
+documentation, and the local Streamlit demo. The dataset is public; the
+evaluation design and failure analysis are the project contribution.
 
 ## Demo route
 
@@ -167,9 +167,13 @@ If someone has five minutes, open these in order:
 
 1. `README.md` — headline result and robustness table
 2. `reports/figures/robustness_matrix.png` — visual failure map
-3. `reports/tables/evaluation_matrix.csv` — exact numbers
-4. `reports/figures/shap_summary.png` — feature behaviour
-5. `notebooks/03_modeling.ipynb` and `04_explainability.ipynb` — executed analysis
+3. `notebooks/05_portfolio_demo.ipynb` — one window, one prediction, one explanation
+4. `reports/tables/evaluation_matrix.csv` — exact numbers
+5. `reports/figures/shap_summary.png` — feature behaviour
+
+For a deeper technical discussion, continue with `notebooks/03_modeling.ipynb`
+and `04_explainability.ipynb`. If the person prefers an interactive view, run
+`streamlit run app.py` and use the window selector, SHAP tab, and robustness tab.
 
 ## What not to claim
 

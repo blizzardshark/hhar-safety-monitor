@@ -6,13 +6,15 @@ Human activity recognition (HAR) with the [UCI HHAR dataset](https://doi.org/10.
 
 Most HAR tutorials report very high accuracy after a random train/test split. That split leaks information: windows from the same person and recording appear in both sets. This project treats **generalisation as the main result**, not an afterthought.
 
-> **Status:** Complete — reproducible pipeline, robustness matrix, uncertainty analysis, and SHAP explanations.
+> **Status:** Complete — reproducible pipeline, robustness matrix, uncertainty analysis, SHAP explanations, and guided notebook/app demos.
 
 ## Start here
 
 | If you want to… | Go to |
 |---|---|
 | See the headline result | [Results](#results) |
+| Follow a guided walkthrough | [`notebooks/05_portfolio_demo.ipynb`](notebooks/05_portfolio_demo.ipynb) |
+| Try the interactive app | [Interactive demo](#interactive-demo) |
 | Understand the pipeline | [`docs/architecture.md`](docs/architecture.md) |
 | Prepare to discuss the project | [`docs/interview_guide.md`](docs/interview_guide.md) |
 | Check the schema | [`docs/data_dictionary.md`](docs/data_dictionary.md) |
@@ -110,6 +112,39 @@ The figures and local explanations are in `reports/figures/`; the full ranking i
 
 ---
 
+## Interactive demo
+
+There are two ways to explore one prediction rather than only the aggregate results.
+
+### Guided notebook
+
+[`notebooks/05_portfolio_demo.ipynb`](notebooks/05_portfolio_demo.ipynb) is the shortest walkthrough. It selects a held-out walking window, shows the raw signal, runs the saved model, and explains the prediction with SHAP. It also shows the two misclassified windows in the saved raw-signal sample and ends with the robustness matrix.
+
+The notebook is committed with its outputs, so it can be read directly without running anything.
+
+### Streamlit app
+
+The app provides the same interaction with filtering, a window selector, and a robustness tab:
+
+```bash
+python -m pip install -r requirements-app.txt
+streamlit run app.py
+```
+
+Or, if the environment is already set up:
+
+```bash
+make app
+```
+
+The app runs on your machine at `http://localhost:8501`.
+
+> **Why local-only?** The repository intentionally does not commit model binaries, raw data, or processed features. The app reads those local artifacts and does not retrain. A hosted public version would require a separate, reviewed demo bundle or external asset hosting.
+
+Both demos use the same helpers in [`src/demo.py`](src/demo.py), so they cannot silently disagree about predictions or explanations.
+
+---
+
 ## Dataset
 
 | Property | Value |
@@ -181,6 +216,7 @@ SHAP `TreeExplainer` is used for global and local explanations. The evaluation m
 
 ```text
 ASM_project/
+├── app.py                      # interactive Streamlit demo
 ├── data/
 │   ├── raw/                    # HHAR downloads (Git-ignored)
 │   └── processed/              # clean Parquet + features (Git-ignored)
@@ -193,7 +229,8 @@ ASM_project/
 │   ├── 01_eda.ipynb
 │   ├── 02_feature_engineering.ipynb
 │   ├── 03_modeling.ipynb
-│   └── 04_explainability.ipynb
+│   ├── 04_explainability.ipynb
+│   └── 05_portfolio_demo.ipynb # guided single-window walkthrough
 ├── reports/
 │   ├── figures/                # generated, committed figures
 │   ├── tables/                 # generated, committed metrics
@@ -215,9 +252,11 @@ ASM_project/
 │   ├── features.py
 │   ├── modeling.py
 │   ├── evaluation.py
-│   └── explainability.py
+│   ├── explainability.py
+│   └── demo.py                 # shared notebook/app helpers
 ├── tests/
-└── requirements.txt
+├── requirements.txt
+└── requirements-app.txt        # optional Streamlit dependency
 ```
 
 ---
@@ -238,7 +277,7 @@ python scripts/compute_confidence_intervals.py
 python scripts/explain_model.py
 python scripts/make_notebooks.py
 
-python -m ruff check src scripts tests
+python -m ruff check src scripts tests app.py
 python -m pytest -q
 ```
 
@@ -250,6 +289,14 @@ jupyter nbconvert --to notebook --execute --inplace \
   --ExecutePreprocessor.kernel_name=hhar-monitor notebooks/*.ipynb
 ```
 
+To launch the interactive app after the pipeline has produced the model and
+processed data:
+
+```bash
+python -m pip install -r requirements-app.txt
+streamlit run app.py
+```
+
 ---
 
 ## Design decisions
@@ -259,6 +306,8 @@ jupyter nbconvert --to notebook --execute --inplace \
 - **Group-aware splits:** windows from the same user or recording never appear in both train and test.
 - **No scaling for trees:** tree splits are threshold-based; standard scaling would not change them. Scaling is only relevant for linear/distance-based baselines.
 - **Parquet + DuckDB:** the dataset is much larger than RAM, so the pipeline avoids a single giant pandas DataFrame.
+- **One demo contract:** the notebook and Streamlit app share prediction/explanation helpers, so the two experiences cannot disagree.
+- **Local demo artifacts:** the app reads the Git-ignored model and processed data instead of committing binaries.
 - **Honest placement claim:** HHAR lacks pocket/purse labels, so the project tests device, user, orientation, and sensor-availability shifts instead of claiming literal placement labels.
 
 ---

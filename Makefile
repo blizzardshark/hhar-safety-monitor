@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: setup data eda features train robustness confidence explain notebooks lint test all
+.PHONY: setup data eda features train robustness confidence explain notebooks app lint test all
 
 setup:
 	python3 -m venv .venv
@@ -31,8 +31,11 @@ explain:
 notebooks:
 	$(PYTHON) scripts/make_notebooks.py
 
+app:
+	$(PYTHON) -m streamlit run app.py
+
 lint:
-	$(PYTHON) -m ruff check src scripts tests
+	$(PYTHON) -m ruff check src scripts tests app.py
 
 test:
 	$(PYTHON) -m pytest

@@ -174,3 +174,35 @@ The project contains portfolio-ready material, but visibility is a separate choi
 
 **Document what the results do not prove.**
 The 0.997 in-domain score is not a deployment claim. The model card, README, and interview guide all state the clinical and dataset limitations explicitly.
+
+---
+
+## Phase 6 — Guided portfolio demos
+
+### Approach
+
+Add two ways to inspect one prediction without changing the model or results:
+
+1. `notebooks/05_portfolio_demo.ipynb` — a written, executed walkthrough.
+2. `app.py` — an interactive Streamlit version with a window selector.
+
+Both use the shared helpers in `src/demo.py`, so predictions, raw-signal
+selection, and SHAP tables cannot drift between the two experiences.
+
+### Decisions
+
+**Keep the app local-only for now.**
+The repository intentionally excludes model binaries and processed data. A
+hosted app would need a separate demo bundle or external asset hosting, which is
+a privacy and deployment decision rather than a modelling decision.
+
+**Show both a success and a failure.**
+The guided notebook starts with a clear walking window, then opens a false
+negative. The app includes an “only misclassified windows” filter. This keeps the
+demo honest: the aggregate score is high, but individual safety-relevant errors
+still exist.
+
+**Reuse the existing artifacts.**
+The demo does not retrain or download anything. It requires the normal pipeline
+outputs (`primary_test_features.parquet`, `primary_test_predictions.parquet`,
+`raw_accel_windows.npz`, and `random_forest.joblib`) to be present locally.

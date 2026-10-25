@@ -106,6 +106,7 @@ SHAP `TreeExplainer` provides:
 | Model binaries | No | Regenerable |
 | Figures and tables | Yes | Reviewable evidence |
 | Notebooks | Yes | Executed portfolio walkthrough |
+| Demo app code | Yes | Runs against local, Git-ignored artifacts |
 | Code and configuration | Yes | Reproducible pipeline |
 
 ## Key design decisions
@@ -124,4 +125,6 @@ SHAP `TreeExplainer` provides:
 - `reports/tables/primary_confidence_intervals.csv` — bootstrap uncertainty
 - `reports/figures/shap_summary.png` — global model behaviour
 - `reports/model_card.md` — intended use, limitations, and failure modes
+- `notebooks/05_portfolio_demo.ipynb` — guided single-window walkthrough
+- `app.py` — local Streamlit version of the same walkthrough
 - `notebooks/` — executed analysis and portfolio walkthrough
