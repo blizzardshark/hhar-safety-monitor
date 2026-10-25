@@ -6,13 +6,14 @@ Human activity recognition (HAR) with the [UCI HHAR dataset](https://doi.org/10.
 
 Most HAR tutorials report very high accuracy after a random train/test split. That split leaks information: windows from the same person and recording appear in both sets. This project treats **generalisation as the main result**, not an afterthought.
 
-> **Status:** Complete — reproducible pipeline, robustness matrix, uncertainty analysis, SHAP explanations, and guided notebook/app demos.
+> **Status:** Complete — reproducible pipeline, robustness matrix, uncertainty analysis, SHAP explanations, reliability checks, and guided notebook/app demos.
 
 ## Start here
 
 | If you want to… | Go to |
 |---|---|
 | See the headline result | [Results](#results) |
+| Check reliability and thresholds | [Reliability checks](#reliability-checks-post-hoc) |
 | Follow a guided walkthrough | [`notebooks/05_portfolio_demo.ipynb`](notebooks/05_portfolio_demo.ipynb) |
 | Try the interactive app | [Interactive demo](#interactive-demo) |
 | Understand the pipeline | [`docs/architecture.md`](docs/architecture.md) |
@@ -99,6 +100,44 @@ A random 3D rotation of the accelerometer axes drops the full model by about **2
 | stairs down | 1,195 | 0.00% |
 
 Most residual errors are biking and standing windows. Full tables are in `reports/tables/per_activity_errors.csv` and `reports/tables/per_user_confidence_intervals.csv`.
+
+### Reliability checks (post hoc)
+
+These analyses use the saved held-out predictions. They do not retrain the model or change the primary results.
+
+**Threshold trade-off.** The default 0.5 threshold gives 12 false negatives and 11 false positives (23 errors). Selecting a threshold is a product decision:
+
+| Threshold | False negatives | False positives | Total errors | Balanced accuracy |
+|---:|---:|---:|---:|---:|
+| 0.50 (default) | 12 | 11 | 23 | 0.9970 |
+| 0.65 (one low-error setting) | 12 | 7 | **19** | 0.9977 |
+| 0.95 (best balanced accuracy) | 17 | 3 | 20 | **0.9980** |
+
+A higher threshold reduces false alarms but misses more active windows. If a missed active window is more costly than a false alarm, 0.95 is not the right default simply because its balanced accuracy is slightly higher. Thresholds 0.65, 0.70, 0.80, and 0.85 each give 19 errors as well; the table shows one representative. At the other extreme, 0.05 gives only 8 false negatives but 190 false positives. This is a descriptive sweep on the test set; choosing a production threshold here would overfit. It should be selected on a separate validation set.
+
+**Temporal smoothing.** A past-only trailing average over consecutive windows was tested within each user/device/activity/session:
+
+| Method | Windows | Errors | Balanced accuracy |
+|---|---:|---:|---:|
+| Single window | 1 | 23 | 0.9970 |
+| Trailing mean | 3 | 15 | 0.9982 |
+| Trailing mean | 5 | 7 | 0.9992 |
+| Trailing mean | 7 | 2 | 0.9996 |
+| Trailing vote | 3 | 17 | 0.9979 |
+| Trailing vote | 5 | 11 | 0.9988 |
+| Trailing vote | 7 | 3 | 0.9995 |
+
+This is **exploratory** and not used by the app or model. It also groups by the true activity and session metadata, which makes it an offline diagnostic rather than a deployable policy; a real system would have to infer session boundaries. A 7-window trailing estimate adds roughly **15–20 seconds** of history, can blur activity transitions, and was measured on the same small test set. It needs validation on separate users and transition periods before it could be adopted.
+
+**Calibration.** The saved probabilities have Brier score **0.0025**, log loss **0.0408**, and expected calibration error **0.0021**. However, the probabilities are very concentrated at the extremes: 2,406 windows are exactly `0.0` and 5,437 are exactly `1.0`. About 99.4% of windows fall in the first or last probability bin, so the low ECE mostly describes those extremes; the middle bins contain only a handful of windows and are not a stable calibration estimate. The ranking is strong, but a displayed 100% should be treated as a model score, not literal certainty.
+
+![Threshold trade-off](reports/figures/reliability_thresholds.png)
+![Temporal smoothing](reports/figures/reliability_smoothing.png)
+![Calibration](reports/figures/reliability_calibration.png)
+
+The full outputs are in `reports/tables/reliability_thresholds.csv`, `reliability_smoothing.csv`, `reliability_calibration.csv`, and `reliability_calibration_bins.csv`.
+
+> **Scope caveat:** the test set contains only three held-out users, and 50%-overlapping windows are correlated. These reliability estimates are useful for the portfolio analysis but are narrower and more optimistic than independent clinical observations would be. The phone-to-watch limitation remains: full-feature transfer is still 0.587 balanced accuracy, and smoothing does not fix device-frame shift.
 
 ### What SHAP says
 
@@ -244,6 +283,7 @@ ASM_project/
 │   ├── evaluate_robustness.py
 │   ├── compute_confidence_intervals.py
 │   ├── explain_model.py
+│   ├── evaluate_reliability.py
 │   └── make_notebooks.py
 ├── src/
 │   ├── config.py
@@ -253,6 +293,7 @@ ASM_project/
 │   ├── modeling.py
 │   ├── evaluation.py
 │   ├── explainability.py
+│   ├── reliability.py          # threshold, smoothing, calibration
 │   └── demo.py                 # shared notebook/app helpers
 ├── tests/
 ├── requirements.txt
@@ -275,6 +316,7 @@ python scripts/train_models.py
 python scripts/evaluate_robustness.py
 python scripts/compute_confidence_intervals.py
 python scripts/explain_model.py
+python scripts/evaluate_reliability.py
 python scripts/make_notebooks.py
 
 python -m ruff check src scripts tests app.py

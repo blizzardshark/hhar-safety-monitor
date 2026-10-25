@@ -66,6 +66,24 @@ The primary metric is balanced accuracy. Per-class recall, PR-AUC, and false-neg
 
 The key failure mode is **device-frame dependence**. The full model transfers poorly from phones to watches, but magnitude-only features recover most of the performance. The same pattern appears under random 3D rotation. This makes placement and orientation the central deployment risk, not unseen users or phone models.
 
+## Reliability analysis
+
+A post-hoc analysis of the saved predictions (no retraining) is in:
+
+- `reports/tables/reliability_thresholds.csv`
+- `reports/tables/reliability_smoothing.csv`
+- `reports/tables/reliability_calibration.csv`
+- `reports/tables/reliability_calibration_bins.csv`
+- `reports/figures/reliability_*.png`
+
+**Threshold.** The default 0.5 threshold yields 23 errors (12 false negatives, 11 false positives). A threshold of 0.65 yields 19 errors but leaves 12 false negatives; thresholds 0.65, 0.70, 0.80, and 0.85 each give 19 errors. A threshold of 0.95 yields the highest balanced accuracy (0.9980) but raises false negatives to 17. The appropriate threshold depends on the relative cost of a missed active window and a false alarm. This sweep is descriptive; selecting a production threshold on the test set would overfit.
+
+**Temporal smoothing.** A past-only trailing mean over 7 windows reduces errors to 2 on this test set. This is exploratory: it groups by the true activity and session metadata, so it is an offline diagnostic rather than a deployable policy; it also adds roughly 15–20 seconds of history, may blur transitions, and has not been validated on separate users or transition periods. It is not used by the app or the primary model.
+
+**Calibration.** Brier score is 0.0025, log loss is 0.0408, and expected calibration error is 0.0021. The probabilities are nevertheless concentrated at 0 and 1 (2,406 and 5,437 windows respectively), so a displayed 100% is a model score, not literal certainty. About 99.4% of windows fall in the first or last probability bin; the middle bins are too sparse for a stable calibration claim.
+
+**Scope.** The test set contains only three held-out users, and overlapping windows make adjacent observations correlated. These estimates are narrower and more optimistic than independent clinical observations would be. The phone-to-watch failure remains: full-feature transfer is 0.587 balanced accuracy, and smoothing does not address device-frame shift.
+
 ## Known limitations
 
 - HHAR is not a clinical dataset and contains scripted activities.

@@ -206,3 +206,60 @@ still exist.
 The demo does not retrain or download anything. It requires the normal pipeline
 outputs (`primary_test_features.parquet`, `primary_test_predictions.parquet`,
 `raw_accel_windows.npz`, and `random_forest.joblib`) to be present locally.
+
+---
+
+## Phase 7 — Reliability analysis
+
+### Approach
+
+Study the saved held-out predictions without retraining or changing the primary
+results. The analysis covers:
+
+1. a threshold sweep from 0.05 to 0.95,
+2. past-only trailing smoothing and voting over 3, 5, and 7 windows,
+3. grouped evaluation by user, device, activity, and session,
+4. Brier score, log loss, and expected calibration error.
+
+### Findings
+
+**Threshold choice matters, but not dramatically.**
+The default 0.5 threshold produces 23 errors: 12 false negatives and 11 false
+positives. Thresholds 0.65, 0.70, 0.80, and 0.85 each produce 19 errors, while
+0.95 gives the highest balanced accuracy (0.9980) but increases false negatives
+to 17. The right threshold depends on the cost of missing an active window
+versus raising a false alarm. This sweep is descriptive; choosing a production
+threshold on the test set would overfit.
+
+**Temporal smoothing is promising but exploratory.**
+A trailing mean over 7 windows produces only 2 errors on the saved test set,
+compared with 23 for single-window prediction. Voting over 7 windows produces 3.
+However, this uses only past windows and adds roughly 15–20 seconds of history.
+It groups by the true activity and session metadata, so it is an offline
+diagnostic rather than a deployable policy; a real system would need to infer
+session boundaries. It can blur transitions and was measured on the same small
+test set, so it is not yet integrated into the app or model.
+
+**The probabilities rank well but are overconfident at the extremes.**
+Brier score is 0.0025, log loss is 0.0408, and expected calibration error is
+0.0021. At the same time, 2,406 predictions are exactly 0 and 5,437 are exactly
+1. The ranking is strong, but a displayed 100% should not be read as literal
+certainty. About 99.4% of windows fall in the first or last probability bin, so
+the low ECE mostly describes the extremes; the middle bins are too sparse for a
+stable calibration claim.
+
+### Decisions
+
+**Do not change the model in this phase.**
+The reliability work is post-processing and evaluation. Keeping the primary
+results fixed makes the analysis comparable with the earlier phases.
+
+**Do not integrate smoothing into the app yet.**
+The 7-window result is encouraging, but the lag and transition behaviour need a
+proper temporal validation. The app should continue to show single-window
+predictions until that validation exists.
+
+**Keep the device-shift caveat prominent.**
+Smoothing improves stability on the existing test distribution; it does not fix
+the 0.587 full-feature phone-to-watch transfer. The reliability layer must not
+make the project look more deployable than the evidence supports.
