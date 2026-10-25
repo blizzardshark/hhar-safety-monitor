@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import joblib
 import matplotlib.pyplot as plt
@@ -12,7 +11,7 @@ import pandas as pd
 
 from src import config
 from src.features import feature_columns
-from src.modeling import load_features, predict_frame
+from src.modeling import predict_frame
 
 
 def _select_shap_values(values, expected):

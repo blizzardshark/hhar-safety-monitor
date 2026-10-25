@@ -21,7 +21,7 @@ import pandas as pd
 
 from src import config
 from src.data_loader import read_user_sensor_data
-from src.preprocessing import iter_group_sessions, sampling_quality, split_sessions
+from src.preprocessing import iter_group_sessions, sampling_quality
 
 
 def _finite(values: np.ndarray) -> np.ndarray:

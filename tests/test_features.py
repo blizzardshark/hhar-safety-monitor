@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src import config
 from src.features import _causal_rolling_mean, extract_window_features, iter_session_windows
@@ -57,6 +58,16 @@ def test_feature_extraction_shapes_and_values() -> None:
     assert 0.0 <= features["missing_ratio_acc"] < 0.1
 
 
-def test_activity_mapping() -> None:
-    assert activity_label("walking") == 1
-    assert activity_label("sitting") == 0
+@pytest.mark.parametrize(
+    ("activity", "expected"),
+    [
+        ("sitting", 0),
+        ("standing", 0),
+        ("walking", 1),
+        ("stairsup", 1),
+        ("stairsdown", 1),
+        ("biking", 1),
+    ],
+)
+def test_activity_mapping(activity: str, expected: int) -> None:
+    assert activity_label(activity) == expected

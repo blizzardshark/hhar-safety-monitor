@@ -8,7 +8,6 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-import seaborn as sns
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
