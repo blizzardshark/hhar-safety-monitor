@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: setup data eda features train robustness explain test all
+.PHONY: setup data eda features train robustness confidence explain notebooks test all
 
 setup:
 	python3 -m venv .venv
@@ -22,10 +22,16 @@ train:
 robustness:
 	$(PYTHON) scripts/evaluate_robustness.py
 
+confidence:
+	$(PYTHON) scripts/compute_confidence_intervals.py
+
 explain:
 	$(PYTHON) scripts/explain_model.py
+
+notebooks:
+	$(PYTHON) scripts/make_notebooks.py
 
 test:
 	$(PYTHON) -m pytest
 
-all: data eda features train robustness explain
+all: data eda features train robustness confidence explain notebooks

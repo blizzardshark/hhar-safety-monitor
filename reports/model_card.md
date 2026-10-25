@@ -1,5 +1,7 @@
 # Model Card — Placement-Agnostic Safety Monitor
 
+**Author:** Mayank Acharya
+
 ## Overview
 
 | Item | Description |
@@ -39,20 +41,39 @@ Window-level statistics, signal magnitude area, cross-axis correlations, causal 
 
 ## Evaluation
 
+The primary test set contains 8,446 windows from three users (`b`, `f`, `h`) who were not used for training or tuning.
+
+| Evaluation | Balanced accuracy |
+|---|---:|
+| Unseen users | 0.9970 (95% CI 0.9955–0.9982) |
+| Leaky random-window split | 0.9990 |
+| Held-out phone families | 0.9990–0.9992 |
+| Phone → watch, all features | **0.5866** |
+| Phone → watch, magnitude-only | **0.9578** |
+| Gyroscope unavailable | 0.9967 |
+| 30% random feature dropout | 0.9602 |
+| Rotated accelerometer windows | **0.7955** |
+| Rotated accelerometer, magnitude-only | **0.9920** |
+
 See:
 
 - `reports/tables/primary_model_comparison.csv`
 - `reports/tables/evaluation_matrix.csv`
+- `reports/tables/primary_confidence_intervals.csv`
 - `reports/figures/robustness_matrix.png`
 
 The primary metric is balanced accuracy. Per-class recall, PR-AUC, and false-negative rate are reported because accuracy alone can hide poor performance on the minority class.
+
+The key failure mode is **device-frame dependence**. The full model transfers poorly from phones to watches, but magnitude-only features recover most of the performance. The same pattern appears under random 3D rotation. This makes placement and orientation the central deployment risk, not unseen users or phone models.
 
 ## Known limitations
 
 - HHAR is not a clinical dataset and contains scripted activities.
 - Binary collapse loses information about which activity is being performed.
+- The full-feature model is sensitive to device frame: phone-to-watch transfer falls to 0.587 balanced accuracy, and a random 3D rotation falls to 0.795. Magnitude-only features recover most, but not all, of this performance.
 - Phone-to-watch transfer is a domain shift, not a controlled placement experiment.
 - Rotation testing rotates accelerometer windows but not gyroscope windows.
+- The 50%-overlapping windows mean adjacent test windows are correlated; confidence intervals are not equivalent to independent clinical observations.
 - Performance may differ for older adults, assistive devices, or atypical gait.
 - The model does not model time-of-day, medication, or clinical context.
 

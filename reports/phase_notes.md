@@ -125,3 +125,26 @@ Rotating raw accelerometer windows tests whether the model learned orientation-i
 
 **Model card.**
 The project is framed around elder-care monitoring, so intended use, exclusions, and failure modes must be documented explicitly. The model is not a medical device.
+
+### What the matrix found
+
+**Users and phone families generalise well.**
+Balanced accuracy is 0.997 on unseen users and 0.999 on each held-out phone family. The deliberately leaky random-window split is 0.999, only about 0.002 higher. On this benchmark, the grouping itself is not hiding a large performance collapse.
+
+**Changing the device is the hard part.**
+Full-feature phone-to-watch transfer falls to 0.587 balanced accuracy. The model predicts almost every watch window as active: active recall is 0.998, but sedentary recall is only 0.175. Axis-specific features have learned the phone coordinate frame, not a placement-independent motion concept.
+
+**Magnitude features recover most of the transfer performance.**
+Using only magnitude and signal-magnitude-area features raises phone-to-watch balanced accuracy to 0.958. The remaining gap from 0.997 is real, but most of the collapse is explained by orientation and axis choice.
+
+**Rotation confirms the same mechanism.**
+A random 3D rotation drops the full model from 0.995 to 0.795 balanced accuracy. The magnitude-only model stays at 0.992. Two different stress tests point to the same weakness, which is stronger evidence than either test alone.
+
+**Sensor loss is survivable.**
+Masking the gyroscope has almost no cost (0.997), and randomly masking 30% of features still leaves 0.960. The accelerometer carries most of the signal for this binary task.
+
+**Residual errors concentrate in biking and standing.**
+Walking and both stair directions have zero errors in the held-out test set. Biking has the highest error rate (0.81%), followed by standing (0.70%). Biking can look sedentary during pauses, while standing can include shifting and fidgeting.
+
+**SHAP agrees with the failure analysis.**
+The top features mix magnitude and axis-specific statistics (`acc_mag_iqr`, `acc_x_rollstd_mean`, `acc_mag_rollstd_mean`, `acc_z_iqr`). The model has learned both useful motion intensity and device-frame-dependent structure. That combination produces excellent in-domain scores and fragile cross-device transfer.
