@@ -180,7 +180,8 @@ def run_magnitude_only(frame: pd.DataFrame, rf_params: dict) -> dict | None:
     rf = _rf_from_params(rf_params)
     pipe = make_pipeline(rf)
     pipe.fit(train[cols], train["label_int"].to_numpy())
-    pred, proba = predict_frame(pipe, test)
+    pred = pipe.predict(test[cols])
+    proba = pipe.predict_proba(test[cols])[:, 1]
     row = _scenario(
         "magnitude_only_user_holdout",
         evaluate_predictions(test["label_int"].to_numpy(), pred, proba),
@@ -227,7 +228,11 @@ def run_rotation_stress(model, test: pd.DataFrame, sample_limit: int = 1200) -> 
         }
     )
     keys = ["user", "model", "device", "activity", "window_start_ns"]
-    merged = raw.merge(test[keys + feature_columns(test)], on=keys, how="inner")
+    merged = raw.merge(
+        test[keys + ["label_int"] + feature_columns(test)],
+        on=keys,
+        how="inner",
+    )
     if len(merged) > sample_limit:
         merged = merged.sample(sample_limit, random_state=config.RANDOM_STATE).reset_index(drop=True)
     if merged.empty:
@@ -235,8 +240,7 @@ def run_rotation_stress(model, test: pd.DataFrame, sample_limit: int = 1200) -> 
 
     rng = np.random.default_rng(config.RANDOM_STATE)
     rotated_rows = []
-    for i, row in merged.iterrows():
-        n = int(data["lengths"][i]) if i < len(data["lengths"]) else 0
+    for _, row in merged.iterrows():
         # The raw sample and merged frame can be in different orders; use the
         # metadata key to look up the original arrays.
         match = np.where(
@@ -254,7 +258,9 @@ def run_rotation_stress(model, test: pd.DataFrame, sample_limit: int = 1200) -> 
         ).astype(float)
         xyz = np.nan_to_num(xyz, nan=0.0)
         xyz = xyz @ _rotation_matrix(rng).T
-        timestamps = np.arange(n, dtype=np.int64) * int(round(1e9 * float(row.get("median_dt_acc", 0.01))))
+        median_dt = row.get("median_dt_acc", 0.01)
+        median_dt = float(median_dt) if pd.notna(median_dt) and float(median_dt) > 0 else 0.01
+        timestamps = np.arange(n, dtype=np.int64) * int(round(1e9 * median_dt))
         feats = features_from_raw_arrays(
             xyz[:, 0], xyz[:, 1], xyz[:, 2], prefix="acc", timestamps=timestamps
         )

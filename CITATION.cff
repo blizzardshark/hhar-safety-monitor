@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite the HHAR dataset and this repository."
+title: "Placement-Agnostic Safety Monitor"
+abstract: "Human activity recognition with the UCI HHAR dataset, focusing on active vs. sedentary classification under user, device, orientation, and sensor-availability shifts."
+authors:
+  - family-names: "Pandey"
+    given-names: "Mayank"
+date-released: "2026-10-25"
+license: MIT
+references:
+  - type: dataset
+    title: "Heterogeneity Activity Recognition"
+    authors:
+      - family-names: "Blunck"
+        given-names: "Henrik"
+      - family-names: "Bhattacharya"
+        given-names: "Sourav"
+      - family-names: "Prentow"
+        given-names: "Thor"
+      - family-names: "Kjærgaard"
+        given-names: "Mikkel"
+      - family-names: "Dey"
+        given-names: "Anind"
+    doi: "10.24432/C5689X"
+    year: 2015

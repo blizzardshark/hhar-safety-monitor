@@ -152,8 +152,8 @@ def clean_sensor_file(sensor_key: str, overwrite: bool = False) -> Path:
         WITH raw AS (
             SELECT
                 TRY_CAST("Index" AS BIGINT) AS sample_index,
-                TRY_CAST("Arrival_Time" AS BIGINT) AS arrival_time,
-                TRY_CAST("Creation_Time" AS BIGINT) AS creation_time,
+                COALESCE(TRY_CAST("Arrival_Time" AS BIGINT), TRY_CAST(TRY_CAST("Arrival_Time" AS DOUBLE) AS BIGINT)) AS arrival_time,
+                COALESCE(TRY_CAST("Creation_Time" AS BIGINT), TRY_CAST(TRY_CAST("Creation_Time" AS DOUBLE) AS BIGINT)) AS creation_time,
                 TRY_CAST(x AS DOUBLE) AS x,
                 TRY_CAST(y AS DOUBLE) AS y,
                 TRY_CAST(z AS DOUBLE) AS z,
@@ -205,6 +205,7 @@ def clean_sensor_file(sensor_key: str, overwrite: bool = False) -> Path:
     """
     con = connect()
     try:
+        con.execute("SET preserve_insertion_order=true")
         con.execute(query)
     finally:
         con.close()

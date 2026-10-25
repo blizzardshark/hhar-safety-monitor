@@ -364,10 +364,11 @@ def save_raw_accel_windows(
 
     x_store, y_store, z_store = [], [], []
     meta: dict[str, list] = defaultdict(list)
-    global_index = 0
 
     for user in users:
         raw = read_user_sensor_data("phone_accel", user)
+        user_x, user_y, user_z = [], [], []
+        user_meta: dict[str, list] = defaultdict(list)
         count = 0
         for key, session_number, session in iter_group_sessions(raw):
             user_id, model, device, device_family, scope, activity, label = key
@@ -384,21 +385,25 @@ def save_raw_accel_windows(
                     "window_start_ns": anchor,
                 }
                 if count < n_per_user:
-                    x_store.append(vals[:, 0])
-                    y_store.append(vals[:, 1])
-                    z_store.append(vals[:, 2])
+                    user_x.append(vals[:, 0])
+                    user_y.append(vals[:, 1])
+                    user_z.append(vals[:, 2])
                     for k, v in item.items():
-                        meta[k].append(v)
-                    count += 1
+                        user_meta[k].append(v)
                 else:
-                    j = int(rng.integers(0, global_index + 1))
+                    j = int(rng.integers(0, count + 1))
                     if j < n_per_user:
-                        x_store[j] = vals[:, 0]
-                        y_store[j] = vals[:, 1]
-                        z_store[j] = vals[:, 2]
+                        user_x[j] = vals[:, 0]
+                        user_y[j] = vals[:, 1]
+                        user_z[j] = vals[:, 2]
                         for k, v in item.items():
-                            meta[k][j] = v
-                global_index += 1
+                            user_meta[k][j] = v
+                count += 1
+        x_store.extend(user_x)
+        y_store.extend(user_y)
+        z_store.extend(user_z)
+        for k, values in user_meta.items():
+            meta[k].extend(values)
         del raw
         gc.collect()
 
